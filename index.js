@@ -38,6 +38,7 @@ const BLACKLIST_FILE = './blacklist.json';
 const MOD_ROLE_ID = process.env.MOD_ROLE_ID;
 const WELCOME_CHANNEL_ID = process.env.WELCOME_CHANNEL_ID;
 const NOTIFY_GUILD_ID = process.env.NOTIFY_GUILD_ID;
+const BAN_LOOKUP_ERROR = Symbol('BAN_LOOKUP_ERROR');
 
 // Funzioni per la gestione della blacklist temporanea degli utenti
 function loadBlacklist() {
@@ -106,7 +107,7 @@ async function isUserBanned(userId) {
     const bans = await guild.bans.fetch();
     return bans.get(userId) || null;
   } catch (e) {
-    return null;
+    return BAN_LOOKUP_ERROR;
   }
 }
 
@@ -176,7 +177,9 @@ app.get('/', async (req, res) => {
       html += '<form method="POST" action="/logout" style="margin-bottom:18px;"><button class="btn" style="background:#ed4245;">🚪 Logout</button></form>';
       // Stato ban
       const ban = await isUserBanned(userId);
-      if (!ban) {
+      if (ban === BAN_LOOKUP_ERROR) {
+        html += '<div class="error">⚠️ Non riusciamo a verificare il tuo stato ban in questo momento. Riprova tra qualche minuto.</div>';
+      } else if (!ban) {
         html += '<div class="success">✅ Non sei bannato dal server! <br>[se ti vuoi far bannare non ti ferma nessuno]</div>';
       } else {
         // Qui puoi aggiungere logica per "waiting" se vuoi salvare richieste in un DB/file
@@ -199,6 +202,7 @@ app.get('/api/status', async (req, res) => {
   if (isBlacklisted(userId)) return res.json({ status: 'blacklist' });
   // Qui puoi aggiungere logica per "waiting" se vuoi salvare richieste in un DB/file
   const ban = await isUserBanned(userId);
+  if (ban === BAN_LOOKUP_ERROR) return res.json({ status: 'unknown' });
   if (!ban) return res.json({ status: 'notbanned' });
   // Se vuoi, qui puoi controllare se la richiesta è già stata inviata e non mostrare il form
   res.json({ status: 'banned' });
